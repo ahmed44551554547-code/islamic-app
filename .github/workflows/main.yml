@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install --legacy-peer-deps
+      - run: find src -type f -exec sed -i 's|"/|"/islamic-app/|g' {} + 2>/dev/null || true
       - run: npm run build -- --base=/islamic-app/
       - uses: actions/upload-pages-artifact@v3
         with:
