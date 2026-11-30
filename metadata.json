@@ -1,0 +1,10 @@
+{
+  "name": "الموسوعة الإسلامية الشاملة",
+  "description": "منصة تعليمية إسلامية متكاملة لقراءة القرآن الكريم والأذكار والأدعية وتعليم الوضوء والصلاة والعقيدة والفقه وقصص الأنبياء والرسل والتاريخ الإسلامي.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

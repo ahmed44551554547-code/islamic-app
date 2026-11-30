@@ -1,0 +1,246 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn() && request.auth.token.email == 'ahmed44551554547@gmail.com';
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        isBootstrapAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'role', 'country', 'city',
+          'hijriAdjustment', 'preferredReciter', 'fontSize', 'nightMode',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && data.role in ['user', 'admin']
+        && (!('country' in data) || (data.country is string && data.country.size() <= 80))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('hijriAdjustment' in data) || (data.hijriAdjustment is int && data.hijriAdjustment >= -2 && data.hijriAdjustment <= 2))
+        && (!('preferredReciter' in data) || (data.preferredReciter is string && data.preferredReciter.size() <= 64))
+        && (!('fontSize' in data) || (data.fontSize is int && data.fontSize >= 14 && data.fontSize <= 48))
+        && (!('nightMode' in data) || data.nightMode is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.keys().hasAll(['userId', 'type', 'itemId', 'title', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'type', 'itemId', 'title', 'subtitle', 'reference', 'createdAt'])
+        && data.userId == userId
+        && data.type in ['quran', 'story', 'lesson', 'dua']
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 500))
+        && (!('reference' in data) || (data.reference is string && data.reference.size() <= 200))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProgress(data, userId) {
+      return data.keys().hasAll(['userId', 'itemType', 'itemId', 'title', 'completed', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'itemType', 'itemId', 'title', 'completed', 'score', 'count', 'updatedAt'])
+        && data.userId == userId
+        && data.itemType in ['lesson', 'wudu', 'prayer', 'tasbih', 'quran_last_read', 'story']
+        && data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.completed is bool
+        && (!('score' in data) || (data.score is int && data.score >= 0 && data.score <= 100))
+        && (!('count' in data) || (data.count is int && data.count >= 0 && data.count <= 1000000))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.uid == userId
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && (!('grantedBy' in data) || (data.grantedBy is string && data.grantedBy.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCustomContent(data) {
+      return data.keys().hasAll(['contentType', 'category', 'title', 'body', 'published', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['contentType', 'category', 'title', 'body', 'source', 'mediaUrl', 'published', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.contentType in ['lesson', 'story', 'prophet_video', 'dua', 'dhikr', 'reciter', 'book']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 120
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 250
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 15000
+        && (!('source' in data) || (data.source is string && data.source.size() <= 400))
+        && (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 600))
+        && data.published is bool
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 && data.authorUid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContentReport(data) {
+      return data.keys().hasAll(['userId', 'section', 'itemTitle', 'details', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'section', 'itemTitle', 'details', 'status', 'adminNote', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 && data.userId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.section is string && data.section.size() >= 1 && data.section.size() <= 120
+        && data.itemTitle is string && data.itemTitle.size() >= 1 && data.itemTitle.size() <= 200
+        && data.details is string && data.details.size() >= 5 && data.details.size() <= 2000
+        && data.status in ['pending', 'reviewed', 'resolved']
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Users collection (PII isolated to owner and admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'user' || (incoming().role == 'admin' && isBootstrapAdmin()));
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'country', 'city', 'hijriAdjustment',
+              'preferredReciter', 'fontSize', 'nightMode', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // User bookmarks subcollection
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.userId == userId;
+        allow create: if isValidId(userId)
+          && isValidId(bookmarkId)
+          && isOwner(userId)
+          && isValidBookmark(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+      }
+
+      // User progress subcollection
+      match /progress/{progressId} {
+        allow get: if isValidId(userId) && isValidId(progressId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdmin()) && resource.data.userId == userId;
+        allow create: if isValidId(userId)
+          && isValidId(progressId)
+          && isOwner(userId)
+          && isValidProgress(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(progressId)
+          && isOwner(userId)
+          && isValidProgress(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().itemType == existing().itemType
+          && incoming().itemId == existing().itemId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'completed', 'score', 'count', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(progressId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Admins collection
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminRecord(incoming(), userId)
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminRecord(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Custom CMS content managed by admins
+    match /customContent/{contentId} {
+      allow get: if isValidId(contentId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isValidId(contentId)
+        && isAdmin()
+        && isValidCustomContent(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(contentId)
+        && isAdmin()
+        && isValidCustomContent(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(contentId) && isAdmin();
+    }
+
+    // Content reports submitted by users
+    match /contentReports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId)
+        && isSignedIn()
+        && isValidContentReport(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId)
+        && isAdmin()
+        && isValidContentReport(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'resolved' || isAdmin());
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+  }
+}

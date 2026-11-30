@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+    --font-serif: 'Amiri', Georgia, serif;
+    --islamic-green: #0E4D38;
+    --islamic-emerald: #156B4E;
+    --antique-gold: #B08D3B;
+    --warm-ivory: #FAF7F0;
+    --gentle-beige: #F2ECE1;
+    --charcoal-ink: #1C2420;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #FAF7F0;
+    color: #1C2420;
+    overflow-x: hidden;
+  }
+
+  .dark body {
+    background-color: #0D1512;
+    color: #F4EFE6;
+  }
+}
+
+.font-amiri {
+  font-family: 'Amiri', serif;
+}
+
+.font-ui {
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle architectural geometric lattice pattern */
+.islamic-lattice-bg {
+  background-image: radial-gradient(rgba(14, 77, 56, 0.055) 1px, transparent 1px),
+    radial-gradient(rgba(176, 141, 59, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0, 14px 14px;
+}
+
+.dark .islamic-lattice-bg {
+  background-image: radial-gradient(rgba(212, 175, 95, 0.07) 1px, transparent 1px),
+    radial-gradient(rgba(21, 107, 78, 0.08) 1px, transparent 1px);
+}
+
+/* Quranic Mushaf verse styling */
+.mushaf-text {
+  font-family: 'Amiri', serif;
+  line-height: 2.25;
+  word-spacing: 0.08em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
